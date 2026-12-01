@@ -1,0 +1,3 @@
+# Optional: only needed to import PDF and Excel files. The app itself uses the standard library.
+pypdf>=4
+openpyxl>=3.1

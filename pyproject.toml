@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "school-todo"
+dynamic = ["version"]
+description = "A private, local desktop planner for assignments, quizzes, labs, and exams, with syllabus import."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+dependencies = []
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Environment :: X11 Applications :: Tk",
+    "Intended Audience :: Education",
+    "Topic :: Office/Business :: Scheduling",
+]
+
+[project.optional-dependencies]
+import = ["pypdf>=4", "openpyxl>=3.1"]
+dev = ["pytest>=8", "pypdf>=4", "openpyxl>=3.1"]
+
+[project.gui-scripts]
+school-todo = "school_todo.app:main"
+
+[tool.setuptools]
+packages = ["school_todo"]
+
+[tool.setuptools.dynamic]
+version = { attr = "school_todo.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
