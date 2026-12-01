@@ -19,7 +19,7 @@ classifiers = [
 
 [project.optional-dependencies]
 import = ["pypdf>=4", "openpyxl>=3.1"]
-dev = ["pytest>=8", "pypdf>=4", "openpyxl>=3.1"]
+dev = ["pytest>=8", "pypdf>=4", "openpyxl>=3.1", "ruff>=0.15", "mypy==1.15.0", "pillow>=10"]
 
 [project.gui-scripts]
 school-todo = "school_todo.app:main"
@@ -27,8 +27,27 @@ school-todo = "school_todo.app:main"
 [tool.setuptools]
 packages = ["school_todo"]
 
+[tool.setuptools.package-data]
+school_todo = ["assets/*.png"]
+
 [tool.setuptools.dynamic]
 version = { attr = "school_todo.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM", "C4"]
+ignore = ["E501", "E741", "SIM108"]  # long lines are left to the formatter; regexes and prompts stay readable
+
+[tool.mypy]
+python_version = "3.10"
+platform = "linux"  # check the cross-platform code paths the same way on every OS
+files = ["school_todo"]
+ignore_missing_imports = true
+check_untyped_defs = true
+warn_unused_ignores = true

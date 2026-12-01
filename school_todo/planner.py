@@ -1,11 +1,12 @@
 """View logic with no UI: filtering, grouping, and weekly workload summaries."""
+
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Iterable
 
-from .model import Task
+from .model import Task, semester_label
 
 VIEWS = ("Overdue", "Upcoming", "This Week", "Completed")
 FINISHED_AFTER_DAYS = 21  # a class leaves the sidebar three weeks after its last deadline
@@ -22,8 +23,9 @@ def matches(task: Task, query: str) -> bool:
     return all(word in haystack for word in query.lower().split())
 
 
-def filter_tasks(tasks: Iterable[Task], view: str, *, today: date, week: date,
-                 course: str | None = None, query: str = "") -> list[Task]:
+def filter_tasks(
+    tasks: Iterable[Task], view: str, *, today: date, week: date, course: str | None = None, query: str = ""
+) -> list[Task]:
     week_end = week + timedelta(days=6)
     out = []
     for task in tasks:
@@ -72,6 +74,35 @@ def active_courses(tasks: list[Task], today: date) -> list[str]:
     return active or list(order)
 
 
+ALL_TERMS = "All terms"
+_SEASON_ORDER = {"Spring": 0, "Summer": 1, "Fall": 2}
+
+
+def term_sort_key(label: str) -> tuple[int, int]:
+    season, _, year = label.partition(" ")
+    return (int(year), _SEASON_ORDER.get(season, 0)) if year.isdigit() else (0, 0)
+
+
+def terms(tasks: Iterable[Task]) -> list[str]:
+    """Semesters that have tasks, newest first."""
+    return sorted({semester_label(t.due_date) for t in tasks}, key=term_sort_key, reverse=True)
+
+
+def default_term(tasks: list[Task], today: date) -> str:
+    """The current semester if it has tasks, otherwise the newest one that does."""
+    current = semester_label(today)
+    available = terms(tasks)
+    if not available or current in available:
+        return current
+    return available[0]
+
+
+def in_term(tasks: Iterable[Task], term: str) -> list[Task]:
+    if term == ALL_TERMS:
+        return list(tasks)
+    return [t for t in tasks if semester_label(t.due_date) == term]
+
+
 @dataclass
 class WeekLoad:
     start: date
@@ -79,8 +110,8 @@ class WeekLoad:
     exams: int = 0
     prep: int = 0
     minutes: int = 0
-    by_day: dict[date, tuple[int, int]] = field(default_factory=dict)   # day -> (minutes, count)
-    by_course: dict[str, dict] = field(default_factory=dict)            # course -> {"minutes", "kinds": {kind: n}}
+    by_day: dict[date, tuple[int, int]] = field(default_factory=dict)  # day -> (minutes, count)
+    by_course: dict[str, dict] = field(default_factory=dict)  # course -> {"minutes", "kinds": {kind: n}}
 
     @property
     def busiest_minutes(self) -> int:

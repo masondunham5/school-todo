@@ -1,0 +1,30 @@
+name: release
+
+# Push a version tag (for example `git tag v1.1.0 && git push --tags`) to build the
+# Windows app and publish it as a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e ".[dev]" pyinstaller
+      - run: python -m pytest -q
+      - run: python tools/build_exe.py
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          cp dist/SchoolToDo.exe "dist/SchoolToDo-${GITHUB_REF_NAME}-windows.exe"
+          gh release create "$GITHUB_REF_NAME" "dist/SchoolToDo-${GITHUB_REF_NAME}-windows.exe" \
+            --title "School To Do ${GITHUB_REF_NAME}" --generate-notes

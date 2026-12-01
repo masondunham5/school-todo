@@ -5,6 +5,21 @@ on:
   pull_request:
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: python -m pip install -e ".[dev]"
+      - name: Format
+        run: ruff format --check .
+      - name: Lint
+        run: ruff check .
+      - name: Type check
+        run: mypy
+
   test:
     runs-on: ${{ matrix.os }}
     strategy:
@@ -18,4 +33,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: python -m pip install -e ".[dev]"
-      - run: python -m pytest -q
+      - name: Test (Linux, on a virtual display so the GUI tests run)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb > /dev/null
+          xvfb-run -a python -m pytest -q
+      - name: Test
+        if: runner.os != 'Linux'
+        run: python -m pytest -q

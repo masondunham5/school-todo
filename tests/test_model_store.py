@@ -9,7 +9,7 @@ from school_todo.store import TaskStore
 
 
 def make(**overrides):
-    values = dict(due="2026-10-06", course="CS 150", kind="assignment", title="Project 1")
+    values = {"due": "2026-10-06", "course": "CS 150", "kind": "assignment", "title": "Project 1"}
     values.update(overrides)
     return Task(**values)
 
@@ -99,4 +99,5 @@ def test_export_csv_round_trips_through_importer(tmp_path):
 
     found = importer.analyze_files([str(out)], [], use_model=False).items
     assert [(f.due, f.course, f.kind, f.title, f.time, f.minutes) for f in found] == [
-        ("2026-10-06", "CS 150", "assignment", "Project 1", "17:00", 90)]
+        ("2026-10-06", "CS 150", "assignment", "Project 1", "17:00", 90)
+    ]

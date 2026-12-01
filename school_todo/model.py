@@ -1,9 +1,11 @@
 """The task model and small formatting helpers shared by the UI and storage."""
+
 from __future__ import annotations
 
 import uuid
 from dataclasses import asdict, dataclass, field
-from datetime import date, time as dtime
+from datetime import date
+from datetime import time as dtime
 
 KINDS = ("assignment", "quiz", "exam", "lab", "exercise", "prep")
 
@@ -18,11 +20,11 @@ def new_id() -> str:
 
 @dataclass
 class Task:
-    due: str                    # ISO date, YYYY-MM-DD
+    due: str  # ISO date, YYYY-MM-DD
     course: str
-    kind: str                   # one of KINDS
+    kind: str  # one of KINDS
     title: str
-    time: str | None = None     # 24-hour HH:MM, None means "end of day"
+    time: str | None = None  # 24-hour HH:MM, None means "end of day"
     minutes: int | None = None  # None means "use the default for this kind"
     notes: str = ""
     done: bool = False
@@ -61,7 +63,7 @@ class Task:
         return asdict(self)
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Task":
+    def from_dict(cls, data: dict) -> Task:
         known = {k: data[k] for k in cls.__dataclass_fields__ if k in data}
         return cls(**known)
 

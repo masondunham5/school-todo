@@ -1,13 +1,16 @@
 """JSON-file persistence. Everything lives in one file on this computer."""
+
 from __future__ import annotations
 
+import contextlib
 import csv
 import json
 import os
 import sys
 import tempfile
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 from .model import Task
 
@@ -28,6 +31,53 @@ def default_data_dir() -> Path:
     return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "school-todo"
 
 
+def atomic_write(path: Path, text: str) -> None:
+    """Write to a temp file then swap it in, so a crash never leaves a half-written file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-", suffix=path.suffix)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+@dataclass
+class Settings:
+    """User preferences, saved next to tasks.json."""
+
+    theme: str = "system"  # system, light, or dark
+    reminders: bool = True
+    reminder_hours: int = 24  # notify when something is due within this many hours
+    notified: list[str] = field(default_factory=list)  # reminder keys already sent
+    path: Path | None = field(default=None, repr=False, compare=False)
+
+    @classmethod
+    def load(cls, path: Path | None = None) -> Settings:
+        path = path or default_data_dir() / "settings.json"
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raw = {}
+        settings = cls(path=path)
+        if raw.get("theme") in ("system", "light", "dark"):
+            settings.theme = raw["theme"]
+        settings.reminders = bool(raw.get("reminders", settings.reminders))
+        with contextlib.suppress(TypeError, ValueError):
+            settings.reminder_hours = max(1, min(168, int(raw.get("reminder_hours", settings.reminder_hours))))
+        settings.notified = [str(k) for k in raw.get("notified", [])][-500:]
+        return settings
+
+    def save(self) -> None:
+        if self.path is None:
+            return
+        data = {k: v for k, v in asdict(self).items() if k != "path"}
+        data["notified"] = data["notified"][-500:]
+        atomic_write(self.path, json.dumps(data, indent=2))
+
+
 class TaskStore:
     """Loads, mutates and saves the task list. Every mutation is saved immediately."""
 
@@ -46,10 +96,8 @@ class TaskStore:
         except (OSError, json.JSONDecodeError) as error:
             # Keep the unreadable file for the user instead of overwriting it.
             backup = self.path.with_suffix(".corrupt.json")
-            try:
+            with contextlib.suppress(OSError):
                 self.path.replace(backup)
-            except OSError:
-                pass
             raise RuntimeError(f"Your task file couldn't be read and was moved to {backup.name}.") from error
         self.tasks = []
         for raw in data.get("tasks", []):
@@ -59,17 +107,9 @@ class TaskStore:
                 continue
 
     def save(self) -> None:
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps({"version": SCHEMA_VERSION, "tasks": [t.to_dict() for t in self.tasks]}, indent=2)
-        # Write to a temp file then swap it in, so a crash never leaves a half-written file.
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".tasks-", suffix=".json")
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as handle:
-                handle.write(payload)
-            os.replace(tmp, self.path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        atomic_write(
+            self.path, json.dumps({"version": SCHEMA_VERSION, "tasks": [t.to_dict() for t in self.tasks]}, indent=2)
+        )
 
     # ---------------------------------------------------------------- queries
     def get(self, task_id: str) -> Task | None:
@@ -116,6 +156,16 @@ class TaskStore:
             writer = csv.writer(handle)
             writer.writerow(CSV_FIELDS)
             for t in rows:
-                writer.writerow([t.due, t.time or "", t.course, t.kind, t.title,
-                                 "" if t.minutes is None else t.minutes, t.notes, "yes" if t.done else ""])
+                writer.writerow(
+                    [
+                        t.due,
+                        t.time or "",
+                        t.course,
+                        t.kind,
+                        t.title,
+                        "" if t.minutes is None else t.minutes,
+                        t.notes,
+                        "yes" if t.done else "",
+                    ]
+                )
         return len(rows)

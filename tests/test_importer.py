@@ -54,7 +54,13 @@ def test_csv_import_without_model():
     assert len(result.items) == 8
     by_title = {f.title: f for f in result.items}
     lab = by_title["Lab 1 - Microscopy"]
-    assert (lab.due, lab.course, lab.kind, lab.time, lab.confidence) == ("2026-09-09", "BIO 101", "lab", "14:40", "high")
+    assert (lab.due, lab.course, lab.kind, lab.time, lab.confidence) == (
+        "2026-09-09",
+        "BIO 101",
+        "lab",
+        "14:40",
+        "high",
+    )
     assert by_title["Midterm 1"].kind == "exam"
     assert by_title["Primary source essay"].minutes == 240
 
@@ -67,7 +73,8 @@ def test_text_syllabus_pattern_matching(tmp_path):
         "Sep 14: Quiz 1 on the Early Republic\n"
         "Nov 26: Thanksgiving - no class\n"
         "Paper 2 due Oct 30 by 5pm\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     result = importer.analyze_files([str(syllabus)], [], use_model=False, today=date(2026, 9, 1))
     found = {(f.due, f.kind) for f in result.items}
     assert ("2026-09-14", "quiz") in found
